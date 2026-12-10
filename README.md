@@ -6,6 +6,10 @@
 
 MiMo Reader 从当前网页中提取正文段落，按段落流式请求语音，边合成边播放；播放过程中高亮正在朗读的段落，并提供悬浮控制栏、弹窗控制、右键菜单和可自行分配的快捷键。
 
+![MiMo Reader 扩展弹窗](assets/screenshot-popup.png)
+
+> 弹窗界面。截图取自 0.2.11，除版本号外与当前版本的界面一致。
+
 ---
 
 ## 功能特性
@@ -178,6 +182,7 @@ GitHub Actions 会在每次 push 和 PR 时跑同样的命令（见 `.github/wor
 ├── content.js             # 正文提取、段落高亮、网页悬浮控制栏
 ├── popup.html / .css / .js# 扩展弹窗
 ├── offscreen.html / .js   # Offscreen 文档：PCM16 解码与 WebAudio 播放
+├── assets/                # README 截图
 ├── tests/                 # Node.js 回归测试
 └── .github/               # Issue 模板与 CI
 ```
