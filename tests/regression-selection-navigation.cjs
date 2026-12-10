@@ -1,0 +1,26 @@
+const fs = require('fs');
+const vm = require('vm');
+const path = require('path');
+const source = fs.readFileSync(path.join(__dirname, '..', 'background.js'), 'utf8');
+const splitStart = source.indexOf('function splitParagraphs(');
+const splitEnd = source.indexOf('\nasync function highlight', splitStart);
+const navStart = source.indexOf('function findNavigationTarget(');
+const navEnd = source.indexOf('\nasync function streamSynthesize', navStart);
+if ([splitStart, splitEnd, navStart, navEnd].some(x => x < 0)) throw new Error('Could not locate reading-part/navigation helpers');
+const sandbox = { Math, Number, String, Array, Object };
+vm.createContext(sandbox);
+vm.runInContext(`${source.slice(splitStart, splitEnd)}\n${source.slice(navStart, navEnd)}\nglobalThis.build = buildReadingParts; globalThis.findTarget = findNavigationTarget;`, sandbox);
+
+const paragraphs = ['第一段正文', '第二段正文', '第三段正文：选区从这里开始', '第四段正文'];
+const built = sandbox.build(paragraphs, 2, 6);
+const parts = Array.from(built.parts, p => ({ text: p.text, paragraphIndex: p.paragraphIndex }));
+if (built.startIndex !== 2) throw new Error(`initial start index should be 2, got ${built.startIndex}`);
+if (parts.length !== 4) throw new Error(`full navigation range should retain 4 paragraphs, got ${parts.length}`);
+if (parts[2].text !== '选区从这里开始') throw new Error(`selection offset was not applied to initial paragraph: ${parts[2].text}`);
+if (parts[0].text !== '第一段正文' || parts[1].text !== '第二段正文') throw new Error('paragraphs before selection were not preserved');
+const previous = sandbox.findTarget(parts, built.startIndex, -1);
+if (previous !== 1 || parts[previous].paragraphIndex !== 1) throw new Error('previous from selected paragraph did not reach the preceding source paragraph');
+const next = sandbox.findTarget(parts, previous, 1);
+if (next !== built.startIndex || parts[next].paragraphIndex !== 2) throw new Error('next did not return to selected source paragraph');
+console.log('PASS selected-text start preserves earlier paragraphs for previous/next navigation');
+console.log('PASS selection character offset applies only to the initial start segment');

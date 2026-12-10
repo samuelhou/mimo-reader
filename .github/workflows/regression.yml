@@ -1,0 +1,33 @@
+name: Regression tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Syntax check
+        run: |
+          node --check background.js
+          node --check content.js
+          node --check popup.js
+          node --check offscreen.js
+
+      - name: Regression tests
+        run: |
+          node tests/regression-lifecycle.cjs
+          node tests/regression-navigation.cjs
+          node tests/regression-retry.cjs
+          node tests/regression-selection-navigation.cjs

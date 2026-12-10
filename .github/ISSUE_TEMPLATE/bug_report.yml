@@ -1,0 +1,55 @@
+name: Bug 报告
+description: 报告朗读、导航、重试或界面相关问题
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        感谢反馈。提 Issue 前请先确认问题能在最新版本（当前为 0.2.11.1）复现。
+        **注意**：运行日志里包含待朗读的网页正文和风格提示词，粘贴前请自行删改。
+  - type: input
+    id: version
+    attributes:
+      label: MiMo Reader 版本
+      placeholder: 0.2.11.1
+    validations:
+      required: true
+  - type: input
+    id: chrome
+    attributes:
+      label: Chrome 版本与操作系统
+      placeholder: Chrome 131.0.6778.86 / Windows 11
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤
+      placeholder: |
+        1. 打开某篇文章
+        2. 选中第二段
+        3. 点击开始朗读
+        4. …
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 期望行为
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: 实际行为
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: 相关日志（可选，请删改正文内容）
+      description: 弹窗里勾选「显示运行日志」即可查看。
+      render: text
+    validations:
+      required: false

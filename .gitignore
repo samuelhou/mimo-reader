@@ -1,0 +1,26 @@
+# 打包产物
+*.zip
+dist/
+
+# 本地配置与密钥
+.env
+.env.*
+config.json
+*.local.json
+secrets.*
+
+# 日志与备份
+*.log
+*.bak
+*.orig
+*.rej
+
+# 依赖
+node_modules/
+
+# 系统与编辑器
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/

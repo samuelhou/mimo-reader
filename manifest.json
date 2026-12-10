@@ -1,0 +1,59 @@
+{
+  "manifest_version": 3,
+  "name": "MiMo Reader",
+  "version": "0.2.11.1",
+  "description": "Extract webpage text and read it aloud with Xiaomi MiMo TTS.",
+  "permissions": [
+    "storage",
+    "activeTab",
+    "scripting",
+    "offscreen",
+    "contextMenus",
+    "webNavigation"
+  ],
+  "host_permissions": [
+    "https://api.xiaomimimo.com/*"
+  ],
+  "action": {
+    "default_title": "MiMo Reader",
+    "default_popup": "popup.html"
+  },
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "<all_urls>"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "offscreen.html",
+        "offscreen.js"
+      ],
+      "matches": [
+        "<all_urls>"
+      ]
+    }
+  ],
+  "commands": {
+    "mimo-toggle-reading": {
+      "description": "开始、暂停或继续朗读"
+    },
+    "mimo-previous-paragraph": {
+      "description": "朗读上一段"
+    },
+    "mimo-next-paragraph": {
+      "description": "朗读下一段"
+    }
+  },
+  "minimum_chrome_version": "116"
+}

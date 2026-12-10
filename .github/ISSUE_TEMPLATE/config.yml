@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: 下载与版本说明
+    url: https://github.com/samuelhou/mimo-reader/releases
+    about: 安装包、历史版本和每个版本的变更记录。
