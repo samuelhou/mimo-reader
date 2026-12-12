@@ -31,3 +31,5 @@ jobs:
           node tests/regression-navigation.cjs
           node tests/regression-retry.cjs
           node tests/regression-selection-navigation.cjs
+          node tests/regression-phase1.cjs
+          node tests/regression-version.cjs

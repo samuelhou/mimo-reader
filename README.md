@@ -2,7 +2,7 @@
 
 用小米 MiMo TTS 朗读网页正文的 Chrome 扩展（Manifest V3）。
 
-当前版本：**0.2.11.1**　·　[更新日志](CHANGELOG.md)　·　[下载安装包](https://github.com/samuelhou/mimo-reader/releases)
+当前版本：**0.2.11.2**　·　[更新日志](CHANGELOG.md)　·　[下载安装包](https://github.com/samuelhou/mimo-reader/releases)
 
 MiMo Reader 从当前网页中提取正文段落，按段落流式请求语音，边合成边播放；播放过程中高亮正在朗读的段落，并提供悬浮控制栏、弹窗控制、右键菜单和可自行分配的快捷键。
 
@@ -42,7 +42,7 @@ MiMo Reader 从当前网页中提取正文段落，按段落流式请求语音�
 
 ### 从 Release 安装（推荐）
 
-1. 打开 [Releases](https://github.com/samuelhou/mimo-reader/releases)，下载 `mimo-reader-0.2.11.1.zip`。
+1. 打开 [Releases](https://github.com/samuelhou/mimo-reader/releases)，下载 `mimo-reader-0.2.11.2.zip`。
 2. 解压，确认解压后的文件夹里直接能看到 `manifest.json`。
 3. 打开 `chrome://extensions`，打开右上角「开发者模式」。
 4. 点击「加载已解压的扩展程序」，选择该文件夹。
@@ -160,11 +160,13 @@ Manifest V3 的 Service Worker 可能被 Chrome 回收。MiMo Reader 的处理�
 项目没有构建步骤，也没有运行时依赖：直接编辑仓库根目录的 JS/HTML/CSS，在 `chrome://extensions` 点「重新加载」即可。
 
 ```bash
-# 四组回归测试（Node.js，使用 vm 加载 background.js 的片段）
+# 回归测试（Node.js；前四组切片加载 background.js，后两组加载完整文件）
 node tests/regression-lifecycle.cjs
 node tests/regression-navigation.cjs
 node tests/regression-retry.cjs
 node tests/regression-selection-navigation.cjs
+node tests/regression-phase1.cjs
+node tests/regression-version.cjs
 
 # 语法检查
 node --check background.js
@@ -181,8 +183,10 @@ node --check offscreen.js
 | `tests/regression-navigation.cjs` | 暂停中连续切换段落、切段期间的朗读循环挂起与恢复 |
 | `tests/regression-retry.cjs` | 空音频重试、连续失败、重试耗尽、重试期间切段、暂停/改设置不消耗重试预算 |
 | `tests/regression-selection-navigation.cjs` | 从选区开始仍可回退前文、选区字符偏移只作用于首个片段 |
+| `tests/regression-phase1.cjs` | 用完整后台环境驱动真实消息入口：finish 回包后的导航窗口、设置变更重生成、暂停恢复、改设置后的重试预算重置（暂停/未暂停两种）、快捷键导航、异常结果与各结束路径的检查点清理 |
+| `tests/regression-version.cjs` | 弹窗版本号取自 `manifest.json`（换版本号后显示跟随）、界面无版本号硬编码、manifest / CHANGELOG / README / Issue 模板四处版本一致 |
 
-GitHub Actions 会在每次 push 和 PR 时跑同样的命令（见 `.github/workflows/regression.yml`）。这些测试直接读取、切分 `background.js` 源码并在 `vm` 沙箱里执行，**不是** Chrome 端到端测试。
+GitHub Actions 会在每次 push 和 PR 时跑同样的命令（见 `.github/workflows/regression.yml`）。前四组测试直接读取、切分 `background.js` 的部分函数并在 `vm` 沙箱里执行；`tests/regression-phase1.cjs` 加载完整的 `background.js`，用最小的 `chrome.*` 模拟驱动真实消息入口；`tests/regression-version.cjs` 在最小 DOM 模拟里执行 `popup.js`，核对版本号来源与文档一致性。它们都**不是** Chrome 端到端测试。
 
 ### 文件结构
 
@@ -200,7 +204,7 @@ GitHub Actions 会在每次 push 和 PR 时跑同样的命令（见 `.github/wor
 
 ## 版本
 
-- 当前稳定版本：**0.2.11.1**
+- 当前稳定版本：**0.2.11.2**
 - 变更记录：[CHANGELOG.md](CHANGELOG.md)
 - 安装包与历史版本：[Releases](https://github.com/samuelhou/mimo-reader/releases)
 

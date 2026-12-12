@@ -13,13 +13,15 @@ async function scenario(name, streamResults, configure = {}) {
   const state = { stopped: false, currentJob: 7, pendingNavigation: null, interruptCount: 0, delayCount: 0 };
   const sandbox = {
     state,
-    STREAM_RESULT: { NAVIGATE: 'NAVIGATE', RESTART: 'RESTART', PAUSE_RESTART: 'PAUSE_RESTART' },
+    STREAM_RESULT: { COMPLETED: 'COMPLETED', NAVIGATE: 'NAVIGATE', RESTART: 'RESTART', PAUSE_RESTART: 'PAUSE_RESTART', CANCELLED: 'CANCELLED' },
+    WAIT_RESULT: { RESUMED: 'RESUMED', SETTINGS: 'SETTINGS', PAUSE_RESTART: 'PAUSE_RESTART', CANCELLED: 'CANCELLED' },
     TTS_RETRY: { maxRetries: 2, delaysMs: [1000, 2000] },
     stopped: false,
     currentJob: 7,
     pendingNavigation: null,
     isPaused: false,
-    waitUntilResumed: async () => true,
+    liveSettingsRevision: 0,
+    waitUntilResumed: async () => 'RESUMED',
     streamSynthesize: async segment => {
       calls.push(segment);
       const next = streamResults.shift();
@@ -64,7 +66,7 @@ async function scenario(name, streamResults, configure = {}) {
 
 (async () => {
   let r = await scenario('EMPTY_AUDIO retries the exact current segment and waits for success', [
-    Object.assign(new Error('empty'), { ttsCode: 'EMPTY_AUDIO' }), undefined
+    Object.assign(new Error('empty'), { ttsCode: 'EMPTY_AUDIO' }), 'COMPLETED'
   ]);
   if (r.error || r.calls.length !== 2 || r.calls.some(x => x !== r.segment)) throw new Error('EMPTY_AUDIO did not retry the same segment');
   if (!r.logs.some(x => x.includes('第 1/2 次重试'))) throw new Error('retry log missing');
@@ -73,18 +75,18 @@ async function scenario(name, streamResults, configure = {}) {
   r = await scenario('two failures use the full retry budget', [
     Object.assign(new Error('empty 1'), { ttsCode: 'EMPTY_AUDIO' }),
     Object.assign(new Error('empty 2'), { ttsCode: 'EMPTY_AUDIO' }),
-    undefined
+    'COMPLETED'
   ]);
   if (r.error || r.calls.length !== 3 || r.state.delayCount !== 2) throw new Error('two-retry budget was not honored');
   console.log('PASS two consecutive failures are retried before the segment resolves');
 
   r = await scenario('navigation during retry wait cancels retry', [
-    Object.assign(new Error('empty'), { ttsCode: 'EMPTY_AUDIO' }), undefined
+    Object.assign(new Error('empty'), { ttsCode: 'EMPTY_AUDIO' }), 'COMPLETED'
   ], { onDelay: (_sandbox, state) => { state.pendingNavigation = 4; } });
   if (r.error || r.result !== 'NAVIGATE' || r.calls.length !== 1) throw new Error('navigation did not cancel retry');
   console.log('PASS navigation during retry delay takes priority');
 
-  r = await scenario('pause recovery restart is not counted as a failure', ['RESTART', undefined]);
+  r = await scenario('pause recovery restart is not counted as a failure', ['RESTART', 'COMPLETED']);
   if (r.error || r.calls.length !== 2 || r.state.delayCount !== 0) throw new Error('restart result was not retried cleanly');
   console.log('PASS pause/settings restart does not consume automatic retry budget');
 

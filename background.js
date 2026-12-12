@@ -22,10 +22,26 @@ let activePartPlaybackComplete = false;
 let workerRestoredTask = false;
 let taskHydrationPromise = null;
 
+// 片段合成的结果语义。所有路径都必须显式返回其中一个值，不允许用 undefined
+// 隐式表示“正常完成”，否则调用方会把取消、失效误判为播放完成并跳过片段。
 const STREAM_RESULT = Object.freeze({
+  COMPLETED: "COMPLETED",
   NAVIGATE: "NAVIGATE",
   RESTART: "RESTART",
-  PAUSE_RESTART: "PAUSE_RESTART"
+  PAUSE_RESTART: "PAUSE_RESTART",
+  CANCELLED: "CANCELLED"
+});
+
+// 暂停等待的结果语义，调用方必须分别处理：
+// RESUMED —— 已恢复（或本来就没有暂停），可以正常继续；
+// SETTINGS —— 等待期间设置版本变化，需要用最新设置重新生成当前片段，但任务仍然有效；
+// PAUSE_RESTART —— 播放器被回收后的恢复流程要求重新请求当前片段；
+// CANCELLED —— 任务已停止或代际已失效。
+const WAIT_RESULT = Object.freeze({
+  RESUMED: "RESUMED",
+  SETTINGS: "SETTINGS",
+  PAUSE_RESTART: "PAUSE_RESTART",
+  CANCELLED: "CANCELLED"
 });
 
 const TTS_RETRY = Object.freeze({ maxRetries: 2, delaysMs: [1000, 2000], headersTimeoutMs: 30000, firstAudioTimeoutMs: 45000, streamIdleTimeoutMs: 30000, totalTimeoutMs: 120000 });
@@ -62,10 +78,14 @@ function wakePauseWaiters() {
 }
 
 async function waitUntilResumed(job, settingsRevision = liveSettingsRevision) {
+  // 设置版本变化不会让任务失效，所以它必须跳出等待并交给调用方判断，而不是当作取消。
   while (isPaused && !stopped && job === currentJob && !pauseRecoveryRequested && settingsRevision === liveSettingsRevision) {
     await new Promise(resolve => pauseWaiters.push(resolve));
   }
-  return !stopped && job === currentJob && !pauseRecoveryRequested && settingsRevision === liveSettingsRevision;
+  if (stopped || job !== currentJob) return WAIT_RESULT.CANCELLED;
+  if (pauseRecoveryRequested) return WAIT_RESULT.PAUSE_RESTART;
+  if (settingsRevision !== liveSettingsRevision) return WAIT_RESULT.SETTINGS;
+  return WAIT_RESULT.RESUMED;
 }
 
 function requestAudioInterrupt() {
@@ -497,7 +517,7 @@ async function streamSynthesize(segment, settings, job, tabId, segmentIndex, tot
       const audio = delta?.audio;
       const encoded = typeof audio === "string" ? audio : audio?.data;
       if (!encoded) return;
-      if (!(await waitUntilResumed(job, requestSettingsRevision))) return;
+      if ((await waitUntilResumed(job, requestSettingsRevision)) !== WAIT_RESULT.RESUMED) return;
       if (pendingNavigation !== null && pendingNavigation !== segmentIndex) throw Object.assign(new Error("朗读目标已切换。"), { name: "AbortError" });
       const result = await chrome.runtime.sendMessage({ type: "OFFSCREEN_PCM_CHUNK", audioData: encoded });
       if (!result?.ok) throw new Error(result?.error || "音频分块未能送达播放器。");
@@ -521,7 +541,7 @@ async function streamSynthesize(segment, settings, job, tabId, segmentIndex, tot
     };
 
     while (true) {
-      if (stopped || job !== currentJob) { try { await reader.cancel(); } catch {} return; }
+      if (stopped || job !== currentJob) { try { await reader.cancel(); } catch {} return STREAM_RESULT.CANCELLED; }
       const readPromise = reader.read();
       const readTimeout = new Promise((_, reject) => {
         idleTimer = setTimeout(() => {
@@ -552,6 +572,7 @@ async function streamSynthesize(segment, settings, job, tabId, segmentIndex, tot
     const finish = await chrome.runtime.sendMessage({ type: "OFFSCREEN_STREAM_FINISH" });
     if (!finish?.ok) throw new Error(finish?.error || "流式音频播放未能正常结束。");
     await addLog(`本条 TTS 音频已播放结束（第 ${segmentIndex + 1}/${total} 条）。`);
+    return STREAM_RESULT.COMPLETED;
   } catch (error) {
     if (pendingNavigation !== null && !stopped && job === currentJob) {
       pauseRecoveryRequested = false;
@@ -588,17 +609,28 @@ async function streamSynthesize(segment, settings, job, tabId, segmentIndex, tot
 async function synthesizeWithRetry(segment, settings, job, tabId, segmentIndex, total) {
   let retryCount = 0;
   while (true) {
-    if (stopped || job !== currentJob) return;
-    if (!(await waitUntilResumed(job))) return;
+    if (stopped || job !== currentJob) return STREAM_RESULT.CANCELLED;
+    const wait = await waitUntilResumed(job);
+    if (wait === WAIT_RESULT.CANCELLED) return STREAM_RESULT.CANCELLED;
+    if (wait === WAIT_RESULT.SETTINGS || wait === WAIT_RESULT.PAUSE_RESTART) {
+      // 设置变更或播放器被回收后的恢复都要求重新生成当前片段；它们不是网络失败，
+      // 不继承旧请求已经消耗的重试预算。
+      if (wait === WAIT_RESULT.PAUSE_RESTART) pauseRecoveryRequested = false;
+      retryCount = 0;
+      continue;
+    }
     if (pendingNavigation !== null) return STREAM_RESULT.NAVIGATE;
+    // 记录这次请求开始时的设置版本：请求失败后若版本已变，旧请求消耗的预算不继承。
+    const attemptSettingsRevision = liveSettingsRevision;
     try {
       const result = await streamSynthesize(segment, settings, job, tabId, segmentIndex, total);
-      // 设置变更或暂停恢复会要求重新生成当前片段；它们不是失败重试，不消耗重试次数。
       if (result === STREAM_RESULT.RESTART || result === STREAM_RESULT.PAUSE_RESTART) {
         retryCount = 0;
         continue;
       }
-      return result;
+      if (result === STREAM_RESULT.COMPLETED || result === STREAM_RESULT.NAVIGATE || result === STREAM_RESULT.CANCELLED) return result;
+      // streamSynthesize 必须返回上面某个明确结果；走到这里说明有路径漏了返回值。
+      throw new Error(`TTS 片段返回了未知结果：${String(result)}`);
     } catch (error) {
       if (stopped || job !== currentJob || pendingNavigation !== null || error?.ttsCode === "ABORTED") throw error;
       if (!isRetryableTtsError(error) || retryCount >= TTS_RETRY.maxRetries) {
@@ -610,12 +642,25 @@ async function synthesizeWithRetry(segment, settings, job, tabId, segmentIndex, 
       const waitMs = error.retryAfterMs ?? TTS_RETRY.delaysMs[retryCount - 1];
       await addLog(`TTS 请求失败（${error?.ttsCode || `HTTP ${error?.status || "未知"}`}）；${waitMs} ms 后重试当前片段（第 ${retryCount}/${TTS_RETRY.maxRetries} 次重试），不会跳过或重读前文。`);
       const delayCompleted = await retryDelay(waitMs);
-      if (stopped || job !== currentJob) return;
+      if (stopped || job !== currentJob) return STREAM_RESULT.CANCELLED;
       if (pendingNavigation !== null) return STREAM_RESULT.NAVIGATE;
-      if (!delayCompleted && isPaused && !(await waitUntilResumed(job))) return;
-      if (stopped || job !== currentJob) return;
-      if (pendingNavigation !== null) return STREAM_RESULT.NAVIGATE;
-      if (!(await waitUntilResumed(job))) return;
+      // 等待被暂停打断时就地等待恢复；设置变更由循环顶部重新判定，不在这里退出任务。
+      if (!delayCompleted && isPaused) {
+        const waited = await waitUntilResumed(job);
+        if (waited === WAIT_RESULT.CANCELLED) return STREAM_RESULT.CANCELLED;
+        // 暂停期间修改了设置或播放器被回收：这次重试作废，恢复后不继承已消耗的预算。
+        if (waited === WAIT_RESULT.SETTINGS || waited === WAIT_RESULT.PAUSE_RESTART) {
+          if (waited === WAIT_RESULT.PAUSE_RESTART) pauseRecoveryRequested = false;
+          retryCount = 0;
+        }
+      }
+      // 没有暂停时改设置也要走到这里：重试等待被取消后旧请求的预算作废，
+      // 用新设置重新请求，并重新拥有完整重试预算。
+      if (liveSettingsRevision !== attemptSettingsRevision) {
+        retryCount = 0;
+        await addLog(`重试等待期间设置已更新；使用新设置重新生成第 ${segmentIndex + 1}/${total} 个片段，并重置重试预算。`);
+        continue;
+      }
       // 必须回到 while 顶部重新请求同一个 segment。
       // 不可使用 do...while：continue 会先检查条件，EMPTY_AUDIO 时 result 为空，循环会直接退出。
     }
@@ -686,14 +731,21 @@ async function runReading(message, job) {
   while (i < parts.length) {
     if (stopped || job !== currentJob) return;
     if (pendingNavigation !== null) { i = pendingNavigation; pendingNavigation = null; targetPartIndex = i; activePartIndex = i; pausedPartIndex = i; activePartPlaybackComplete = false; await audioInterruptPromise; await persistActiveTask(); continue; }
-    if (!(await waitUntilResumed(job, liveSettingsRevision))) return;
+    const wait = await waitUntilResumed(job, liveSettingsRevision);
+    if (wait === WAIT_RESULT.CANCELLED) return;
+    if (wait === WAIT_RESULT.SETTINGS || wait === WAIT_RESULT.PAUSE_RESTART) {
+      // 任务仍然有效：设置变更或播放器恢复都不结束朗读。当前片段还没开始，回到循环顶部
+      // 重新判定暂停与导航状态；恢复播放后会带着最新设置重新生成它，不会跳过该片段。
+      if (wait === WAIT_RESULT.PAUSE_RESTART) pauseRecoveryRequested = false;
+      continue;
+    }
     if (pendingNavigation !== null) { i = pendingNavigation; pendingNavigation = null; targetPartIndex = i; activePartIndex = i; pausedPartIndex = i; activePartPlaybackComplete = false; await audioInterruptPromise; await persistActiveTask(); continue; }
     activePartIndex = i;
     targetPartIndex = i;
     activePartPlaybackComplete = false;
     pausedPartIndex = i;
     await persistActiveTask();
-    const result = await synthesizeWithRetry(parts[i], activeSettings || settings, job, tabId, i, parts.length);
+    let result = await synthesizeWithRetry(parts[i], activeSettings || settings, job, tabId, i, parts.length);
     if (stopped || job !== currentJob) return;
     if (pendingNavigation !== null && result !== STREAM_RESULT.NAVIGATE) result = STREAM_RESULT.NAVIGATE;
     if (result === STREAM_RESULT.NAVIGATE) {
@@ -706,6 +758,16 @@ async function runReading(message, job) {
       await audioInterruptPromise;
       await persistActiveTask();
       continue;
+    }
+    if (result !== STREAM_RESULT.COMPLETED) {
+      // 只有“任务已停止或代际已失效”的取消才由停止/失败/生命周期路径接管；
+      // 任务仍然有效时出现的取消与未知结果都按失败处理，避免静默退出留下僵尸任务。
+      if (result === STREAM_RESULT.CANCELLED && (stopped || job !== currentJob)) return;
+      const reason = result === STREAM_RESULT.CANCELLED
+        ? "朗读循环在任务仍然有效时收到了取消结果。"
+        : `朗读片段返回了未知结果：${String(result)}`;
+      await handleTaskFailure(job, tabId, makeTtsError(reason, "UNEXPECTED_RESULT"));
+      return;
     }
     activePartPlaybackComplete = true;
     await persistActiveTask();
@@ -895,11 +957,11 @@ chrome.commands.onCommand.addListener(async command => {
   try {
     if (command === "mimo-toggle-reading") await primaryAction(tab.id);
     else if (command === "mimo-previous-paragraph") {
-      const result = navigateReading(-1);
-      if (!result.ok) await addLog(result.error);
+      const result = await navigateReading(-1);
+      if (!result?.ok) await addLog(result?.error || "切换到上一段失败。");
     } else if (command === "mimo-next-paragraph") {
-      const result = navigateReading(1);
-      if (!result.ok) await addLog(result.error);
+      const result = await navigateReading(1);
+      if (!result?.ok) await addLog(result?.error || "切换到下一段失败。");
     }
   } catch (error) {
     await addLog(`快捷键操作失败：${error?.message || String(error)}`);

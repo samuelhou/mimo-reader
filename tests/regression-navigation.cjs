@@ -68,7 +68,7 @@ async function testNavigationAccumulation() {
 async function testPauseWaitDoesNotExitOnNavigation() {
   const state = { isPaused: true, stopped: false, currentJob: 9,
     pauseRecoveryRequested: false, liveSettingsRevision: 2, pauseWaiters: [] };
-  const sandbox = { state, Promise };
+  const sandbox = { state, Promise, WAIT_RESULT: { RESUMED: 'RESUMED', SETTINGS: 'SETTINGS', PAUSE_RESTART: 'PAUSE_RESTART', CANCELLED: 'CANCELLED' } };
   vm.createContext(sandbox);
   vm.runInContext(`
     let isPaused=state.isPaused, stopped=state.stopped, currentJob=state.currentJob,

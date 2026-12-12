@@ -23,6 +23,10 @@ async function loadSettings() {
   renderLogs(s.logs || []);
 }
 function status(s) { $("status").textContent = s; }
+// 版本号只维护在 manifest.json 里，弹窗直接读扩展清单，避免两处不一致。
+function renderVersion() {
+  $("appVersion").textContent = chrome.runtime.getManifest().version;
+}
 function updatePrimaryButton() {
   $("play").textContent = !isReading ? "开始朗读" : paused ? "继续 / 从选区开始" : "暂停";
 }
@@ -116,6 +120,7 @@ $("shortcutSettings").addEventListener("click", async event => {
     chrome.runtime.sendMessage({ type: "MIMO_CLIENT_LOG", message: `打开快捷键设置失败：${error?.message || error}` }).catch(() => {});
   }
 });
+renderVersion();
 loadSettings();
 chrome.storage.onChanged.addListener((changes, area) => {
   if (area !== "local") return;
