@@ -8,6 +8,17 @@
   let highlightStyleAdded = false;
   let savedContextSelection = null;
 
+  // theme.js 正常会先注入并覆盖这份样式；这里保留一份与原始悬浮栏一致的内置兜底，
+  // 避免扩展清单尚未刷新时 MimoTheme 不存在、悬浮栏退化成浏览器默认按钮。
+  const FALLBACK_TOOLBAR_CSS = `
+    :host{all:initial} .bar{display:flex;align-items:center;gap:5px;padding:6px;border:1px solid rgba(0,0,0,.10);border-radius:14px;background:rgba(255,255,255,.96);box-shadow:0 5px 24px rgba(0,0,0,.20);backdrop-filter:blur(12px);font:13px/1.2 system-ui,-apple-system,"Segoe UI",sans-serif;color:#202124;}
+    button{display:grid;place-items:center;min-width:36px;height:34px;padding:0 9px;border:0;border-radius:9px;background:#d0d8e2;color:#1f2937;font:600 19px/1 "Segoe UI Symbol","Noto Sans Symbols 2",system-ui,sans-serif;cursor:pointer}
+    .glyph{display:block;font:inherit;line-height:1;transform:translateY(-1px)}
+    .glyph[data-glyph=play],.glyph[data-glyph=stop]{font-size:16px;transform:translateY(1px)}
+    button:hover{background:#bcc8d6}button[data-action=toggle]{min-width:40px;background:#1769aa;color:#fff}button[data-action=toggle]:hover{background:#0f5b98}button[data-action=stop]{color:#b3261e;background:#fce8e6}button:disabled{opacity:.55;cursor:default}
+    @media(prefers-color-scheme:dark){.bar{background:rgba(38,40,44,.96);border-color:rgba(255,255,255,.14);color:#eee}button{background:#454950;color:#eee}button:hover{background:#555b64}button[data-action=stop]{background:#542f30;color:#ffb4ab}}
+  `;
+
   document.addEventListener("contextmenu", () => {
     const selection = window.getSelection();
     if (!selection || selection.isCollapsed || !selection.rangeCount) { savedContextSelection = null; return; }
@@ -159,14 +170,7 @@
     toolbarHost.style.cssText = "position:fixed;right:22px;bottom:22px;z-index:2147483647;";
     toolbarShadow = toolbarHost.attachShadow({ mode: "closed" });
     const style = document.createElement("style");
-    style.textContent = `
-      :host{all:initial} .bar{display:flex;align-items:center;gap:5px;padding:6px;border:1px solid rgba(0,0,0,.10);border-radius:14px;background:rgba(255,255,255,.96);box-shadow:0 5px 24px rgba(0,0,0,.20);backdrop-filter:blur(12px);font:13px/1.2 system-ui,-apple-system,"Segoe UI",sans-serif;color:#202124;}
-      button{display:grid;place-items:center;min-width:36px;height:34px;padding:0 9px;border:0;border-radius:9px;background:#f0f2f5;color:#263238;font:600 19px/1 "Segoe UI Symbol","Noto Sans Symbols 2",system-ui,sans-serif;cursor:pointer}
-      .glyph{display:block;font:inherit;line-height:1;transform:translateY(-1px)}
-      .glyph[data-glyph=play],.glyph[data-glyph=stop]{font-size:16px;transform:translateY(1px)}
-      button:hover{background:#e1e7ef}button[data-action=toggle]{min-width:40px;background:#1769aa;color:#fff}button[data-action=toggle]:hover{background:#0f5b98}button[data-action=stop]{color:#b3261e;background:#fce8e6}button:disabled{opacity:.55;cursor:default}
-      @media(prefers-color-scheme:dark){.bar{background:rgba(38,40,44,.96);border-color:rgba(255,255,255,.14);color:#eee}button{background:#454950;color:#eee}button:hover{background:#555b64}button[data-action=stop]{background:#542f30;color:#ffb4ab}}
-    `;
+    style.textContent = globalThis.MimoTheme?.toolbarCss?.() || FALLBACK_TOOLBAR_CSS;
     const bar = document.createElement("div");
     bar.className = "bar";
     bar.setAttribute("role", "toolbar");

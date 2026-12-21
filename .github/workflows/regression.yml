@@ -20,6 +20,7 @@ jobs:
 
       - name: Syntax check
         run: |
+          node --check theme.js
           node --check background.js
           node --check content.js
           node --check popup.js
@@ -33,3 +34,4 @@ jobs:
           node tests/regression-selection-navigation.cjs
           node tests/regression-phase1.cjs
           node tests/regression-version.cjs
+          node tests/regression-theme.cjs

@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "MiMo Reader",
-  "version": "0.2.11.2",
+  "version": "0.2.12",
   "description": "Extract webpage text and read it aloud with Xiaomi MiMo TTS.",
   "permissions": [
     "storage",
@@ -28,6 +28,7 @@
         "<all_urls>"
       ],
       "js": [
+        "theme.js",
         "content.js"
       ],
       "run_at": "document_idle"

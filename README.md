@@ -4,7 +4,7 @@
 
 MiMo Reader 会自动提取网页正文，按段落流式朗读。朗读时，当前段落会在网页中高亮并自动定位，让你可以一边听，一边跟着阅读。
 
-当前版本：**0.2.11.2** · [下载安装](https://github.com/samuelhou/mimo-reader/releases) · [更新日志](CHANGELOG.md)
+当前版本：**0.2.12** · [下载安装](https://github.com/samuelhou/mimo-reader/releases) · [更新日志](CHANGELOG.md)
 
 ## 功能
 
@@ -18,6 +18,7 @@ MiMo Reader 会自动提取网页正文，按段落流式朗读。朗读时，�
 
 ### 随时控制
 
+- 自动跟随系统浅色 / 深色模式，弹窗与网页悬浮控制栏使用统一色调。
 - 网页悬浮控制栏：上一段、暂停 / 继续、下一段、停止。
 - 扩展弹窗：集中管理朗读和播放设置。
 - 右键菜单：直接朗读网页正文或选中文字。
@@ -42,7 +43,7 @@ MiMo Reader 会自动提取网页正文，按段落流式朗读。朗读时，�
 
 **环境要求：桌面版 Google Chrome 116 或更高版本。**
 
-1. 前往 [Releases](https://github.com/samuelhou/mimo-reader/releases)，下载 `mimo-reader-0.2.11.2.zip`。
+1. 前往 [Releases](https://github.com/samuelhou/mimo-reader/releases)，下载 `mimo-reader-0.2.12.zip`。
 2. 解压文件，确认文件夹中可以直接看到 `manifest.json`。
 3. 在 Chrome 地址栏打开 `chrome://extensions`。
 4. 开启右上角的「开发者模式」。

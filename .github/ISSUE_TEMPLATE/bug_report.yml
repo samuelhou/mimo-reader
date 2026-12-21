@@ -6,13 +6,13 @@ body:
   - type: markdown
     attributes:
       value: |
-        感谢反馈。提 Issue 前请先确认问题能在最新版本（当前为 0.2.11.2）复现。
+        感谢反馈。提 Issue 前请先确认问题能在最新版本（当前为 0.2.12）复现。
         **注意**：运行日志里包含待朗读的网页正文和风格提示词，粘贴前请自行删改。
   - type: input
     id: version
     attributes:
       label: MiMo Reader 版本
-      placeholder: 0.2.11.2
+      placeholder: 0.2.12
     validations:
       required: true
   - type: input
