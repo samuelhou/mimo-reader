@@ -115,12 +115,12 @@ async function testToolbarUsesSharedTheme() {
   console.log('PASS 悬浮栏实际使用共享主题并响应系统深色模式');
   const highlightSource = read('content.js');
   assert(highlightSource.includes('@media (prefers-color-scheme: dark)') &&
-    highlightSource.includes('background: #ffe9a8 !important') &&
-    highlightSource.includes('outline: 3px solid #f59e0b !important') &&
-    highlightSource.includes('color: #111827 !important'),
-    '深色模式正文高亮应使用清晰的浅暖色背景、橙色描边和深色文字');
+    highlightSource.includes('background: transparent !important') &&
+    highlightSource.includes('outline: 2px solid #fbbf24 !important') &&
+    highlightSource.includes('box-shadow: none !important'),
+    '深色模式正文高亮应只保留琥珀色描边，不改动背景和文字颜色');
   assert(!highlightSource.includes('background: rgba(255, 220, 90, .34) !important'), '浅色高亮不应继续使用过淡的旧透明度');
-  assert(highlightSource.includes('background: #ffe9a8 !important') && highlightSource.includes('color: #111827 !important'), '深色高亮必须同时提供明亮背景与深色文字，覆盖页面原文字色');
+  assert(!highlightSource.includes('color: #f8fafc !important') && !highlightSource.includes('-webkit-text-fill-color: #f8fafc !important'), '深色高亮不应覆盖网页正文文字颜色');
   console.log('PASS 深色模式正文高亮具备清晰舒适的对比度');
 }
 

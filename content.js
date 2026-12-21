@@ -43,12 +43,10 @@
       }
       @media (prefers-color-scheme: dark) {
         .mimo-reader-current-position {
-          background: #ffe9a8 !important;
-          outline: 3px solid #f59e0b !important;
-          outline-offset: 2px !important;
-          color: #111827 !important;
-          -webkit-text-fill-color: #111827 !important;
-          box-shadow: 0 0 0 3px rgba(245, 158, 11, .28) !important;
+          background: transparent !important;
+          outline: 2px solid #fbbf24 !important;
+          outline-offset: 3px !important;
+          box-shadow: none !important;
         }
       }
     `;
