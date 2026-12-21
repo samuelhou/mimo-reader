@@ -34,12 +34,22 @@
     style.id = "mimo-reader-highlight-style";
     style.textContent = `
       .mimo-reader-current-position {
-        background: rgba(255, 220, 90, .34) !important;
-        outline: 2px solid rgba(224, 157, 20, .72) !important;
+        background: rgba(255, 220, 90, .38) !important;
+        outline: 2px solid rgba(224, 157, 20, .82) !important;
         outline-offset: 3px !important;
         border-radius: 3px !important;
         scroll-margin-block: 30vh !important;
         transition: background-color .18s ease, outline-color .18s ease !important;
+      }
+      @media (prefers-color-scheme: dark) {
+        .mimo-reader-current-position {
+          background: #ffe9a8 !important;
+          outline: 3px solid #f59e0b !important;
+          outline-offset: 2px !important;
+          color: #111827 !important;
+          -webkit-text-fill-color: #111827 !important;
+          box-shadow: 0 0 0 3px rgba(245, 158, 11, .28) !important;
+        }
       }
     `;
     (document.head || document.documentElement).appendChild(style);
